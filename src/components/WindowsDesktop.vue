@@ -431,6 +431,26 @@ const handleLogout = () => {
   emit('logout')
 }
 
+const loadWallpaper = () => {
+  if (!props.user) return
+  
+  try {
+    const savedWallpaper = localStorage.getItem(`wallpaper_${props.user.username}`)
+    if (savedWallpaper) {
+      wallpaper.value = savedWallpaper
+    }
+  } catch (err) {
+    console.error('加载壁纸失败:', err)
+  }
+}
+
+const handleKeyDown = (e) => {
+  if (e.key === 'Escape') {
+    showStartMenu.value = false
+    closeContextMenu()
+  }
+}
+
 const saveUserState = async () => {
   if (!props.user) {
     console.log('用户未登录，跳过保存状态')
@@ -499,13 +519,18 @@ watch(() => props.user, (newUser) => {
     loadUserState()
     loadWallpaper()
   }
-}, { immediate: true })
+})
 
 onMounted(() => {
   updateTime()
   timeInterval = setInterval(updateTime, 1000)
   document.addEventListener('keydown', handleKeyDown)
-  loadWallpaper()
+  if (props.user) {
+    loadUserState()
+    loadWallpaper()
+  } else {
+    loadWallpaper()
+  }
 })
 
 onUnmounted(() => {
@@ -671,19 +696,6 @@ const handleApplyWallpaper = async (wallpaperUrl) => {
   }
 }
 
-const loadWallpaper = () => {
-  if (!props.user) return
-  
-  try {
-    const savedWallpaper = localStorage.getItem(`wallpaper_${props.user.username}`)
-    if (savedWallpaper) {
-      wallpaper.value = savedWallpaper
-    }
-  } catch (err) {
-    console.error('加载壁纸失败:', err)
-  }
-}
-
 const openFileExplorer = (path) => {
   explorerPath.value = path
   fileExplorerVisible.value = true
@@ -696,13 +708,6 @@ const handleFileExplorerClose = () => {
 const handleExplorerOpenFile = (file) => {
   handleFileExplorerClose()
   handleIconOpen(file)
-}
-
-const handleKeyDown = (e) => {
-  if (e.key === 'Escape') {
-    showStartMenu.value = false
-    closeContextMenu()
-  }
 }
 </script>
 
