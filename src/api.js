@@ -3,6 +3,7 @@ import axios from 'axios'
 const api = axios.create({
   baseURL: '/api',
   timeout: 30000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -11,6 +12,7 @@ const api = axios.create({
 const uploadApi = axios.create({
   baseURL: '/api',
   timeout: 60000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'multipart/form-data'
   }
