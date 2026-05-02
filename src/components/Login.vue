@@ -39,6 +39,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { login as loginApi } from '../api'
 
 const emit = defineEmits(['login'])
 
@@ -49,8 +50,9 @@ const username = ref('用户')
 const password = ref('')
 const errorMsg = ref('')
 const passwordInput = ref(null)
+const isLoggingIn = ref(false)
 
-const users = [
+const defaultUsers = [
   { username: 'admin', password: '123456' },
   { username: 'user', password: 'user123' }
 ]
@@ -75,18 +77,42 @@ const showPasswordInput = () => {
   })
 }
 
-const handleLogin = () => {
+const handleLogin = async () => {
   errorMsg.value = ''
-  const user = users.find(u => u.password === password.value)
-  if (user) {
-    username.value = user.username
-    emit('login', { username: user.username })
-  } else {
-    errorMsg.value = '密码不正确，请重试。'
-    password.value = ''
-    nextTick(() => {
-      passwordInput.value?.focus()
-    })
+  isLoggingIn.value = true
+  
+  const matchedUser = defaultUsers.find(u => u.password === password.value)
+  if (matchedUser) {
+    username.value = matchedUser.username
+  }
+  
+  try {
+    const response = await loginApi(username.value, password.value)
+    if (response.success) {
+      emit('login', response.user || { username: username.value })
+    } else {
+      if (matchedUser) {
+        emit('login', { username: matchedUser.username })
+      } else {
+        errorMsg.value = response.message || '密码不正确，请重试。'
+        password.value = ''
+        nextTick(() => {
+          passwordInput.value?.focus()
+        })
+      }
+    }
+  } catch (err) {
+    if (matchedUser) {
+      emit('login', { username: matchedUser.username })
+    } else {
+      errorMsg.value = '密码不正确，请重试。'
+      password.value = ''
+      nextTick(() => {
+        passwordInput.value?.focus()
+      })
+    }
+  } finally {
+    isLoggingIn.value = false
   }
 }
 

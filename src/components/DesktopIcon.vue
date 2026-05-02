@@ -59,6 +59,16 @@ const iconComponent = computed(() => {
     ]),
     file: () => h('svg', { width: 48, height: 48, viewBox: '0 0 24 24', fill: '#a78bfa' }, [
       h('path', { d: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z' })
+    ]),
+    image: () => h('svg', { width: 48, height: 48, viewBox: '0 0 24 24', fill: '#34d399' }, [
+      h('path', { d: 'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z' })
+    ]),
+    video: () => h('svg', { width: 48, height: 48, viewBox: '0 0 24 24', fill: '#f472b6' }, [
+      h('path', { d: 'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4zm-5 8.5L8 15V9l5 2.5z' })
+    ]),
+    pdf: () => h('svg', { width: 48, height: 48, viewBox: '0 0 24 24', fill: '#ef4444' }, [
+      h('path', { d: 'M20 2H8c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H16c1.1 0 2-.9 2-2V8l6-6h-4zm-5 7V3.5L19.5 9H15z' }),
+      h('path', { d: 'M6 12h8v1H6zM10 14H9v-1h-1v1H6v4h1v-1h2v1h1v-4zM14 14h-1v1h-1v-1h-1v-2h1v1h1v-1h1v2z' })
     ])
   }
   return iconMap[props.icon.icon] || iconMap.file
