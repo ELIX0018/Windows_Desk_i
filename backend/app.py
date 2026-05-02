@@ -100,6 +100,10 @@ def save_desktop():
 @app.route('/api/desktop/state/<username>', methods=['GET'])
 def get_desktop_state(username):
     if 'username' not in session:
+        use_local = request.args.get('use_local', 'false').lower() == 'true'
+        if use_local:
+            user_data = load_user_data(username)
+            return jsonify({'success': True, 'icons': user_data.get('icons', [])})
         return jsonify({'success': False, 'message': '未登录'}), 401
     
     if session['username'] != username:

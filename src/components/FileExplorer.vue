@@ -176,6 +176,10 @@ const props = defineProps({
   initialPath: {
     type: String,
     default: 'C:\\'
+  },
+  desktopIcons: {
+    type: Array,
+    default: () => []
   }
 })
 
@@ -306,6 +310,19 @@ const fileSystem = ref({
 const currentItems = computed(() => {
   const path = currentPath.value
   const segments = path.split('\\').filter(s => s)
+  
+  if (path === 'C:\\Users\\桌面' || 
+      (segments.length >= 3 && segments[0] === 'C:' && segments[1] === 'Users' && (segments[2] === '桌面' || segments[2] === 'Desktop'))) {
+    const desktopFiles = props.desktopIcons.filter(icon => 
+      icon.type !== 'system' || icon.id === 'documents'
+    ).map(icon => ({
+      ...icon,
+      isDesktopIcon: true,
+      modified: icon.createdAt || new Date().toISOString().split('T')[0],
+      type: icon.type || 'file'
+    }))
+    return desktopFiles
+  }
   
   let current = fileSystem.value
   
@@ -493,18 +510,22 @@ const selectItem = (index) => {
 
 const openItem = (item) => {
   if (item.type === 'folder') {
-    let newPath = currentPath.value
-    if (!newPath.endsWith('\\')) {
-      newPath += '\\'
+    if (item.isDesktopIcon && item.id === 'documents') {
+      navigateTo('C:\\Users\\文档')
+    } else if (item.isDesktopIcon) {
+      return
+    } else {
+      let newPath = currentPath.value
+      if (!newPath.endsWith('\\')) {
+        newPath += '\\'
+      }
+      newPath += item.name + '\\'
+      navigateTo(newPath)
     }
-    newPath += item.name + '\\'
-    navigateTo(newPath)
   } else {
     emit('openFile', {
       ...item,
-      id: `file-${Date.now()}`,
-      x: 0,
-      y: 0
+      id: item.id || `file-${Date.now()}`
     })
   }
 }
