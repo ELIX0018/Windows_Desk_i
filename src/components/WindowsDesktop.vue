@@ -62,6 +62,7 @@
     <FileExplorer 
       v-if="fileExplorerVisible"
       :initial-path="explorerPath"
+      :desktop-icons="desktopIcons"
       @close="handleFileExplorerClose"
       @open-file="handleExplorerOpenFile"
     />
@@ -587,30 +588,7 @@ const handleDrop = async (e) => {
 }
 
 const handleFileUpload = async (file, x, y) => {
-  try {
-    const formData = new FormData()
-    formData.append('file', file)
-    
-    const response = await api.uploadFile(formData)
-    
-    if (response.success) {
-      const fileType = getFileType(file.name)
-      const newFileIcon = {
-        id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        name: file.name,
-        type: fileType,
-        icon: getFileIcon(fileType),
-        x: x,
-        y: y,
-        fileUrl: response.fileUrl,
-        size: file.size,
-        createdAt: new Date().toISOString()
-      }
-      desktopIcons.value.push(newFileIcon)
-      saveUserState()
-    }
-  } catch (err) {
-    console.error('文件上传失败:', err)
+  const fallbackUpload = () => {
     const reader = new FileReader()
     reader.onload = (e) => {
       const fileType = getFileType(file.name)
@@ -634,6 +612,50 @@ const handleFileUpload = async (file, x, y) => {
     } else {
       reader.readAsText(file)
     }
+  }
+  
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    
+    const response = await api.uploadFile(formData)
+    
+    if (response.success) {
+      const fileType = getFileType(file.name)
+      const newFileIcon = {
+        id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        name: file.name,
+        type: fileType,
+        icon: getFileIcon(fileType),
+        x: x,
+        y: y,
+        fileUrl: response.fileUrl,
+        size: file.size,
+        createdAt: new Date().toISOString()
+      }
+      desktopIcons.value.push(newFileIcon)
+      saveUserState()
+    } else {
+      console.log('后端上传失败，使用本地回退方案:', response.message)
+      fallbackUpload()
+    }
+  } catch (err) {
+    console.error('文件上传失败:', err)
+    fallbackUpload()
+  }
+}
+
+const handleDragEnter = (e) => {
+  isDragOver.value = true
+}
+
+const handleDragOver = (e) => {
+  isDragOver.value = true
+}
+
+const handleDragLeave = (e) => {
+  if (!e.relatedTarget || !e.relatedTarget.closest('.windows-desktop')) {
+    isDragOver.value = false
   }
 }
 
