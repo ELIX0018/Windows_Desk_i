@@ -86,7 +86,7 @@
     
     <div class="taskbar">
       <div class="taskbar-left">
-        <button class="start-btn" @click="toggleStartMenu">
+        <button class="start-btn" @click.stop="toggleStartMenu">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
             <path d="M3,3 L11,2.1 L11,11 L3,11 L3,3 Z M11,10.5 L21,9.3 L21,1 L11,2.25 L11,10.5 Z M3,21 L11,21.9 L11,13 L3,12.9 L3,21 Z M11,13.5 L21,14.7 L21,23 L11,21.75 L11,13.5 Z"/>
           </svg>

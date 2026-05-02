@@ -57,7 +57,6 @@
             autocomplete="off"
             spellcheck="false"
           />
-          <span class="cursor" :class="{ blink: true }"></span>
         </div>
       </div>
     </div>
@@ -816,25 +815,7 @@ onUnmounted(() => {
   padding: 0;
   margin: 0;
   width: 100%;
-  caret-color: transparent;
-}
-
-.cursor {
-  display: inline-block;
-  width: 8px;
-  height: 16px;
-  background: #fff;
-  margin-left: -8px;
-  vertical-align: middle;
-}
-
-.cursor.blink {
-  animation: blink 1s step-end infinite;
-}
-
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+  caret-color: #fff;
 }
 
 .text-white { color: #ccc; }

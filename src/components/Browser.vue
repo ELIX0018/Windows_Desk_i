@@ -6,7 +6,7 @@
           <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
         </svg>
       </div>
-      <div class="titlebar-title">{{ currentTitle || '浏览器' }}</div>
+      <div class="titlebar-title">{{ activeTab?.title || '浏览器' }}</div>
       <div class="titlebar-controls">
         <button class="control-btn minimize" @click="handleMinimize">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
@@ -26,6 +26,36 @@
           </svg>
         </button>
       </div>
+    </div>
+    
+    <div class="tab-bar">
+      <div 
+        v-for="tab in tabs" 
+        :key="tab.id"
+        class="tab-item"
+        :class="{ active: activeTabId === tab.id }"
+        @click="switchTab(tab.id)"
+      >
+        <div class="tab-favicon" v-if="tab.favicon">
+          <img :src="tab.favicon" alt="" @error="tab.favicon = null" />
+        </div>
+        <div class="tab-favicon default" v-else>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
+          </svg>
+        </div>
+        <span class="tab-title">{{ tab.title || '新标签页' }}</span>
+        <button class="tab-close" @click.stop="closeTab(tab.id)" v-if="tabs.length > 1">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <button class="tab-new" @click="createNewTab" title="新建标签页">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+        </svg>
+      </button>
     </div>
     
     <div class="browser-toolbar">
@@ -63,53 +93,49 @@
           class="address-input" 
           v-model="addressInput" 
           @keyup.enter="navigateToAddress"
-          placeholder="输入网址"
+          @focus="selectAddressInput"
+          placeholder="输入网址或搜索词"
           ref="addressInputRef"
         />
-        <button class="go-btn" @click="navigateToAddress">
+        <button class="go-btn" @click="navigateToAddress" title="访问">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
           </svg>
         </button>
       </div>
       
-      <div class="quick-buttons">
-        <button class="nav-btn" @click="navigateToUrl('https://www.baidu.com')" title="百度">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="#333">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/>
+      <div class="toolbar-actions">
+        <button class="nav-btn" @click="openNewTab" title="在新标签页打开">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>
           </svg>
         </button>
-        <button class="nav-btn" @click="navigateToUrl('https://www.bing.com')" title="Bing">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="#00809d">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
-          </svg>
-        </button>
-        <button class="nav-btn" @click="navigateToUrl('https://www.google.com')" title="Google">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="#4285f4">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+        <button class="nav-btn" @click="openInNewWindow" title="在新窗口打开">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>
           </svg>
         </button>
       </div>
     </div>
     
-    <div class="browser-content">
-      <div v-if="isLoading" class="loading-overlay">
+    <div class="browser-content" v-if="activeTab">
+      <div v-if="activeTab.isLoading" class="loading-overlay">
         <div class="spinner"></div>
         <div class="loading-text">加载中...</div>
       </div>
       
-      <div v-if="showError" class="error-overlay">
+      <div v-if="activeTab.showError" class="error-overlay">
         <div class="error-icon">
           <svg width="64" height="64" viewBox="0 0 24 24" fill="#f87171">
             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
           </svg>
         </div>
         <div class="error-title">无法访问此页面</div>
-        <div class="error-message">{{ errorMessage }}</div>
+        <div class="error-message">{{ activeTab.errorMessage }}</div>
         <div class="error-tips">
           <p>• 检查网址是否正确</p>
-          <p>• 部分网站禁止在iframe中嵌入</p>
-          <p>• 请尝试使用代理模式或直接在新窗口打开</p>
+          <p>• 部分网站禁止在iframe中嵌入（CORS策略限制）</p>
+          <p>• 建议使用"在新窗口打开"功能</p>
         </div>
         <div class="error-buttons">
           <button class="error-btn" @click="refresh">重试</button>
@@ -118,24 +144,25 @@
       </div>
       
       <iframe 
-        v-if="!showError"
+        v-if="!activeTab.showError"
+        :key="activeTab.id + '-' + activeTab.iframeKey"
         ref="iframeRef"
-        :src="currentUrl"
+        :src="activeTab.url"
         class="browser-iframe"
         @load="handleIframeLoad"
         @error="handleIframeError"
-        sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
+        sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-popups-to-escape-sandbox"
       ></iframe>
     </div>
     
-    <div class="browser-statusbar" v-if="currentUrl">
-      <div class="status-text">{{ currentUrl }}</div>
+    <div class="browser-statusbar" v-if="activeTab?.url">
+      <div class="status-text">{{ activeTab?.url }}</div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 
 const props = defineProps({
   initialUrl: {
@@ -156,19 +183,51 @@ const dragStartY = ref(0)
 const windowStartX = ref(0)
 const windowStartY = ref(0)
 
-const currentUrl = ref(props.initialUrl)
+let tabIdCounter = 1
+
+const createTab = (url = 'https://www.baidu.com', title = '新标签页') => {
+  return {
+    id: `tab-${tabIdCounter++}`,
+    url: url,
+    title: title,
+    favicon: null,
+    history: [url],
+    historyIndex: 0,
+    isLoading: true,
+    showError: false,
+    errorMessage: '',
+    iframeKey: 0
+  }
+}
+
+const tabs = ref([createTab(props.initialUrl)])
+const activeTabId = ref(tabs.value[0].id)
 const addressInput = ref(props.initialUrl)
-const currentTitle = ref('浏览器')
-const isLoading = ref(false)
-const showError = ref(false)
-const errorMessage = ref('')
 
-const history = ref([props.initialUrl])
-const historyIndex = ref(0)
+const activeTab = computed(() => {
+  return tabs.value.find(tab => tab.id === activeTabId.value)
+})
 
-const canGoBack = computed(() => historyIndex.value > 0)
-const canGoForward = computed(() => historyIndex.value < history.value.length - 1)
-const isSecure = computed(() => currentUrl.value.startsWith('https://'))
+const canGoBack = computed(() => {
+  if (!activeTab.value) return false
+  return activeTab.value.historyIndex > 0
+})
+
+const canGoForward = computed(() => {
+  if (!activeTab.value) return false
+  return activeTab.value.historyIndex < activeTab.value.history.length - 1
+})
+
+const isSecure = computed(() => {
+  if (!activeTab.value) return false
+  return activeTab.value.url.startsWith('https://')
+})
+
+const selectAddressInput = () => {
+  nextTick(() => {
+    addressInputRef.value?.select()
+  })
+}
 
 const normalizeUrl = (url) => {
   if (!url) return ''
@@ -186,19 +245,30 @@ const normalizeUrl = (url) => {
   return url
 }
 
-const navigateToUrl = (url) => {
+const navigateToUrl = (url, newTab = false) => {
   const normalizedUrl = normalizeUrl(url)
   if (!normalizedUrl) return
   
-  isLoading.value = true
-  showError.value = false
-  errorMessage.value = ''
+  if (newTab) {
+    const newTabObj = createTab(normalizedUrl)
+    tabs.value.push(newTabObj)
+    activeTabId.value = newTabObj.id
+    addressInput.value = normalizedUrl
+    return
+  }
   
-  history.value = history.value.slice(0, historyIndex.value + 1)
-  history.value.push(normalizedUrl)
-  historyIndex.value = history.value.length - 1
+  if (!activeTab.value) return
   
-  currentUrl.value = normalizedUrl
+  activeTab.value.isLoading = true
+  activeTab.value.showError = false
+  activeTab.value.errorMessage = ''
+  
+  activeTab.value.history = activeTab.value.history.slice(0, activeTab.value.historyIndex + 1)
+  activeTab.value.history.push(normalizedUrl)
+  activeTab.value.historyIndex = activeTab.value.history.length - 1
+  
+  activeTab.value.url = normalizedUrl
+  activeTab.value.iframeKey++
   addressInput.value = normalizedUrl
 }
 
@@ -207,49 +277,87 @@ const navigateToAddress = () => {
 }
 
 const goBack = () => {
-  if (canGoBack.value) {
-    historyIndex.value--
-    currentUrl.value = history.value[historyIndex.value]
-    addressInput.value = currentUrl.value
-    isLoading.value = true
-    showError.value = false
-  }
+  if (!activeTab.value || !canGoBack.value) return
+  
+  activeTab.value.historyIndex--
+  activeTab.value.url = activeTab.value.history[activeTab.value.historyIndex]
+  activeTab.value.iframeKey++
+  activeTab.value.isLoading = true
+  activeTab.value.showError = false
+  addressInput.value = activeTab.value.url
 }
 
 const goForward = () => {
-  if (canGoForward.value) {
-    historyIndex.value++
-    currentUrl.value = history.value[historyIndex.value]
-    addressInput.value = currentUrl.value
-    isLoading.value = true
-    showError.value = false
-  }
+  if (!activeTab.value || !canGoForward.value) return
+  
+  activeTab.value.historyIndex++
+  activeTab.value.url = activeTab.value.history[activeTab.value.historyIndex]
+  activeTab.value.iframeKey++
+  activeTab.value.isLoading = true
+  activeTab.value.showError = false
+  addressInput.value = activeTab.value.url
 }
 
 const refresh = () => {
-  isLoading.value = true
-  showError.value = false
-  errorMessage.value = ''
+  if (!activeTab.value) return
   
-  const tempUrl = currentUrl.value
-  currentUrl.value = 'about:blank'
-  
-  setTimeout(() => {
-    currentUrl.value = tempUrl
-  }, 100)
+  activeTab.value.isLoading = true
+  activeTab.value.showError = false
+  activeTab.value.errorMessage = ''
+  activeTab.value.iframeKey++
 }
 
 const goHome = () => {
   navigateToUrl('https://www.baidu.com')
 }
 
+const createNewTab = () => {
+  const newTab = createTab('https://www.baidu.com', '新标签页')
+  tabs.value.push(newTab)
+  activeTabId.value = newTab.id
+  addressInput.value = 'https://www.baidu.com'
+  nextTick(() => {
+    addressInputRef.value?.focus()
+    addressInputRef.value?.select()
+  })
+}
+
+const switchTab = (tabId) => {
+  activeTabId.value = tabId
+  const tab = tabs.value.find(t => t.id === tabId)
+  if (tab) {
+    addressInput.value = tab.url
+  }
+}
+
+const closeTab = (tabId) => {
+  if (tabs.value.length <= 1) return
+  
+  const index = tabs.value.findIndex(t => t.id === tabId)
+  if (index > -1) {
+    tabs.value.splice(index, 1)
+    if (activeTabId.value === tabId) {
+      const newIndex = Math.min(index, tabs.value.length - 1)
+      activeTabId.value = tabs.value[newIndex].id
+      addressInput.value = tabs.value[newIndex].url
+    }
+  }
+}
+
+const openNewTab = () => {
+  if (!activeTab.value) return
+  navigateToUrl(addressInput.value, true)
+}
+
 const handleIframeLoad = () => {
-  isLoading.value = false
-  showError.value = false
+  if (!activeTab.value) return
+  
+  activeTab.value.isLoading = false
+  activeTab.value.showError = false
   
   try {
     if (iframeRef.value && iframeRef.value.contentDocument) {
-      currentTitle.value = iframeRef.value.contentDocument.title || '浏览器'
+      activeTab.value.title = iframeRef.value.contentDocument.title || '浏览器'
     }
   } catch (err) {
     console.log('无法访问iframe内容（跨域限制）')
@@ -257,13 +365,16 @@ const handleIframeLoad = () => {
 }
 
 const handleIframeError = () => {
-  isLoading.value = false
-  showError.value = true
-  errorMessage.value = '该网站禁止在iframe中嵌入，请尝试在新窗口中打开。'
+  if (!activeTab.value) return
+  
+  activeTab.value.isLoading = false
+  activeTab.value.showError = true
+  activeTab.value.errorMessage = '该网站禁止在iframe中嵌入，请尝试在新窗口中打开。'
 }
 
 const openInNewWindow = () => {
-  window.open(currentUrl.value, '_blank')
+  if (!activeTab.value) return
+  window.open(activeTab.value.url, '_blank')
 }
 
 const handleTitlebarMouseDown = (e) => {
@@ -314,10 +425,15 @@ const handleClose = () => {
   emit('close')
 }
 
+watch(activeTab, (newTab) => {
+  if (newTab) {
+    addressInput.value = newTab.url
+  }
+}, { immediate: true })
+
 onMounted(() => {
   windowStartX.value = (window.innerWidth - 1000) / 2
   windowStartY.value = (window.innerHeight - 700) / 2 - 50
-  isLoading.value = true
 })
 
 onUnmounted(() => {
@@ -405,6 +521,111 @@ onUnmounted(() => {
   color: white;
 }
 
+.tab-bar {
+  height: 36px;
+  background: #e5e5e5;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 4px;
+  gap: 2px;
+}
+
+.tab-item {
+  height: 32px;
+  min-width: 120px;
+  max-width: 200px;
+  background: #d0d0d0;
+  border: 1px solid #bbb;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.tab-item:hover {
+  background: #e0e0e0;
+}
+
+.tab-item.active {
+  background: #fff;
+  border-color: #ccc;
+  height: 33px;
+  margin-bottom: -1px;
+}
+
+.tab-favicon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-favicon img {
+  width: 16px;
+  height: 16px;
+}
+
+.tab-favicon.default {
+  color: #60a5fa;
+}
+
+.tab-title {
+  flex: 1;
+  font-size: 12px;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-close {
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  border-radius: 2px;
+  opacity: 0;
+  transition: all 0.1s;
+}
+
+.tab-item:hover .tab-close {
+  opacity: 1;
+}
+
+.tab-close:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.tab-new {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  border-radius: 4px;
+  transition: all 0.1s;
+  margin-bottom: 2px;
+}
+
+.tab-new:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
 .browser-toolbar {
   height: 40px;
   background: #f3f3f3;
@@ -415,7 +636,7 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.nav-buttons, .quick-buttons {
+.nav-buttons, .quick-buttons, .toolbar-actions {
   display: flex;
   gap: 2px;
 }
