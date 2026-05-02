@@ -1,6 +1,17 @@
 <template>
-  <div class="windows-desktop" @contextmenu.prevent="handleDesktopRightClick" @click="handleDesktopClick">
-    <div class="desktop-wallpaper"></div>
+  <div class="windows-desktop" @contextmenu.prevent="handleDesktopRightClick" @click="handleDesktopClick"
+    @dragenter.prevent="handleDragEnter" @dragover.prevent="handleDragOver" 
+    @dragleave.prevent="handleDragLeave" @drop.prevent="handleDrop"
+    :class="{ 'drag-over': isDragOver }">
+    <div class="desktop-wallpaper" :style="{ backgroundImage: wallpaper ? `url(${wallpaper})` : undefined }"></div>
+    <div v-if="isDragOver" class="drag-overlay">
+      <div class="drag-icon">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="#60a5fa">
+          <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
+        </svg>
+      </div>
+      <div class="drag-text">释放文件以上传</div>
+    </div>
     
     <div class="desktop-icons" ref="desktopIconsRef">
       <DesktopIcon 
@@ -29,9 +40,53 @@
       @save="handleNotepadSave"
     />
     
+    <ImageViewer 
+      v-if="imageViewerVisible"
+      :file-data="viewingImage"
+      @close="handleImageViewerClose"
+    />
+    
+    <VideoPlayer 
+      v-if="videoPlayerVisible"
+      :file-data="viewingVideo"
+      @close="handleVideoPlayerClose"
+    />
+    
+    <SettingsPanel 
+      v-if="settingsVisible"
+      :current-wallpaper="wallpaper"
+      @close="handleSettingsClose"
+      @apply-wallpaper="handleApplyWallpaper"
+    />
+    
+    <FileExplorer 
+      v-if="fileExplorerVisible"
+      :initial-path="explorerPath"
+      :desktop-icons="desktopIcons"
+      @close="handleFileExplorerClose"
+      @open-file="handleExplorerOpenFile"
+      @open-terminal="handleOpenTerminalFromExplorer"
+    />
+    
+    <Browser 
+      v-if="browserVisible"
+      @close="handleBrowserClose"
+    />
+    
+    <Terminal 
+      v-if="terminalVisible"
+      :initial-path="terminalInitialPath"
+      @close="handleTerminalClose"
+    />
+    
+    <WeatherPanel 
+      v-if="weatherVisible"
+      @close="handleWeatherClose"
+    />
+    
     <div class="taskbar">
       <div class="taskbar-left">
-        <button class="start-btn" @click="toggleStartMenu">
+        <button class="start-btn" @click.stop="toggleStartMenu">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
             <path d="M3,3 L11,2.1 L11,11 L3,11 L3,3 Z M11,10.5 L21,9.3 L21,1 L11,2.25 L11,10.5 Z M3,21 L11,21.9 L11,13 L3,12.9 L3,21 Z M11,13.5 L21,14.7 L21,23 L11,21.75 L11,13.5 Z"/>
           </svg>
@@ -79,7 +134,23 @@
     <div class="start-menu" v-if="showStartMenu" @click.stop>
       <div class="start-menu-left">
         <div class="start-menu-section">
-          <div class="section-title">最近添加</div>
+          <div class="section-title">常用</div>
+          <div class="start-item" @click="openBrowser">
+            <div class="start-item-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="#60a5fa">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+              </svg>
+            </div>
+            <div class="start-item-text">浏览器</div>
+          </div>
+          <div class="start-item" @click="openFileExplorer('C:\\')">
+            <div class="start-item-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="#ffc83d">
+                <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+              </svg>
+            </div>
+            <div class="start-item-text">文件资源管理器</div>
+          </div>
           <div class="start-item" @click="openNotepad">
             <div class="start-item-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="#60a5fa">
@@ -88,27 +159,55 @@
             </div>
             <div class="start-item-text">记事本</div>
           </div>
-        </div>
-        <div class="start-menu-section">
-          <div class="section-title">应用</div>
-          <div class="start-item" @click="openNotepad">
+          <div class="start-item" @click="openTerminal">
             <div class="start-item-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="#60a5fa">
-                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="#4ade80">
+                <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-8-2h6v-2h-6v2zm-4-4l4 3-4 3v-6z"/>
               </svg>
             </div>
-            <div class="start-item-text">记事本</div>
+            <div class="start-item-text">命令提示符</div>
+          </div>
+        </div>
+        <div class="start-menu-section">
+          <div class="section-title">生活</div>
+          <div class="start-item" @click="openWeather">
+            <div class="start-item-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="#f472b6">
+                <path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/>
+              </svg>
+            </div>
+            <div class="start-item-text">天气</div>
           </div>
         </div>
       </div>
       <div class="start-menu-right">
         <div class="start-menu-tiles">
           <div class="tile-group">
-            <div class="tile tile-blue" @click="openNotepad">
+            <div class="tile tile-blue" @click="openBrowser">
               <svg width="48" height="48" viewBox="0 0 24 24" fill="white">
-                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
               </svg>
-              <span>记事本</span>
+              <span>浏览器</span>
+            </div>
+            <div class="tile tile-yellow" @click="openFileExplorer('C:\\')">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="white">
+                <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+              </svg>
+              <span>文件</span>
+            </div>
+          </div>
+          <div class="tile-group">
+            <div class="tile tile-green" @click="openTerminal">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="white">
+                <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-8-2h6v-2h-6v2zm-4-4l4 3-4 3v-6z"/>
+              </svg>
+              <span>终端</span>
+            </div>
+            <div class="tile tile-pink" @click="openWeather">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="white">
+                <path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/>
+              </svg>
+              <span>天气</span>
             </div>
           </div>
         </div>
@@ -124,11 +223,6 @@
           </div>
           <div class="user-name">{{ user?.username || '用户' }}</div>
         </div>
-        <button class="power-btn" @click="handleLogout">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/>
-          </svg>
-        </button>
       </div>
     </div>
   </div>
@@ -139,6 +233,13 @@ import { ref, reactive, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import DesktopIcon from './DesktopIcon.vue'
 import ContextMenu from './ContextMenu.vue'
 import Notepad from './Notepad.vue'
+import ImageViewer from './ImageViewer.vue'
+import VideoPlayer from './VideoPlayer.vue'
+import SettingsPanel from './SettingsPanel.vue'
+import FileExplorer from './FileExplorer.vue'
+import Browser from './Browser.vue'
+import Terminal from './Terminal.vue'
+import WeatherPanel from './WeatherPanel.vue'
 import api from '../api'
 
 const props = defineProps({
@@ -148,7 +249,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['logout'])
+
 
 const desktopIconsRef = ref(null)
 const currentTime = ref('')
@@ -168,6 +269,20 @@ const notepadVisible = ref(false)
 const editingFile = ref(null)
 const selectedIconId = ref(null)
 
+const isDragOver = ref(false)
+const imageViewerVisible = ref(false)
+const viewingImage = ref(null)
+const videoPlayerVisible = ref(false)
+const viewingVideo = ref(null)
+const settingsVisible = ref(false)
+const wallpaper = ref(null)
+const fileExplorerVisible = ref(false)
+const explorerPath = ref('C:\\')
+const browserVisible = ref(false)
+const terminalVisible = ref(false)
+const terminalInitialPath = ref(null)
+const weatherVisible = ref(false)
+
 let timeInterval = null
 let iconIdCounter = 1
 let fileIdCounter = 1
@@ -175,7 +290,9 @@ let fileIdCounter = 1
 const defaultIcons = [
   { id: 'recycle', name: '回收站', type: 'system', icon: 'recycle', x: 30, y: 30 },
   { id: 'this-pc', name: '此电脑', type: 'system', icon: 'pc', x: 30, y: 130 },
-  { id: 'documents', name: '文档', type: 'folder', icon: 'folder', x: 30, y: 230 }
+  { id: 'documents', name: '文档', type: 'folder', icon: 'folder', x: 30, y: 230 },
+  { id: 'browser', name: '浏览器', type: 'browser', icon: 'browser', x: 30, y: 330 },
+  { id: 'terminal', name: '命令提示符', type: 'terminal', icon: 'terminal', x: 30, y: 430 }
 ]
 
 const desktopMenuItems = [
@@ -241,8 +358,20 @@ const handleIconSelect = (icon) => {
 const handleIconOpen = (icon) => {
   if (icon.type === 'txt' || icon.type === 'file') {
     openNotepadWithFile(icon)
+  } else if (icon.type === 'image') {
+    openImageViewer(icon)
+  } else if (icon.type === 'video') {
+    openVideoPlayer(icon)
   } else if (icon.type === 'system' && icon.id === 'recycle') {
     console.log('打开回收站')
+  } else if (icon.type === 'system' && icon.id === 'this-pc') {
+    openFileExplorer('C:\\')
+  } else if (icon.type === 'folder') {
+    openFileExplorer(icon.path || 'C:\\')
+  } else if (icon.type === 'browser') {
+    openBrowser()
+  } else if (icon.type === 'terminal') {
+    openTerminal()
   }
 }
 
@@ -276,6 +405,9 @@ const handleContextMenuAction = (action) => {
     case 'new-txt':
       createNewTxtFile()
       break
+    case 'new-folder':
+      createNewFolder()
+      break
     case 'open':
       if (contextMenu.target) {
         handleIconOpen(contextMenu.target)
@@ -288,6 +420,10 @@ const handleContextMenuAction = (action) => {
       break
     case 'refresh':
       loadUserState()
+      break
+    case 'personalize':
+    case 'display':
+      openSettingsPanel()
       break
   }
 }
@@ -332,6 +468,40 @@ const handleNotepadClose = () => {
   editingFile.value = null
 }
 
+const openBrowser = () => {
+  showStartMenu.value = false
+  browserVisible.value = true
+}
+
+const handleBrowserClose = () => {
+  browserVisible.value = false
+}
+
+const openTerminal = (path = null) => {
+  showStartMenu.value = false
+  terminalInitialPath.value = path
+  terminalVisible.value = true
+}
+
+const handleOpenTerminalFromExplorer = (path) => {
+  fileExplorerVisible.value = false
+  openTerminal(path)
+}
+
+const handleTerminalClose = () => {
+  terminalVisible.value = false
+  terminalInitialPath.value = null
+}
+
+const openWeather = () => {
+  showStartMenu.value = false
+  weatherVisible.value = true
+}
+
+const handleWeatherClose = () => {
+  weatherVisible.value = false
+}
+
 const handleNotepadSave = (fileData) => {
   if (fileData.id) {
     const existingIcon = desktopIcons.value.find(i => i.id === fileData.id)
@@ -360,84 +530,60 @@ const toggleWindow = (win) => {
   console.log('Toggle window:', win)
 }
 
-const handleLogout = () => {
-  showStartMenu.value = false
-  emit('logout')
+const loadWallpaper = () => {
+  try {
+    const savedWallpaper = localStorage.getItem('wallpaper')
+    if (savedWallpaper) {
+      wallpaper.value = savedWallpaper
+    }
+  } catch (err) {
+    console.error('加载壁纸失败:', err)
+  }
 }
 
-const saveUserState = async () => {
-  if (!props.user) {
-    console.log('用户未登录，跳过保存状态')
-    return
+const handleKeyDown = (e) => {
+  if (e.key === 'Escape') {
+    showStartMenu.value = false
+    closeContextMenu()
   }
-  
+}
+
+const saveUserState = () => {
   console.log('正在保存桌面状态，图标数量:', desktopIcons.value.length)
   
   try {
-    const result = await api.saveDesktopState({
-      username: props.user.username,
-      icons: desktopIcons.value
-    })
-    console.log('保存状态结果:', result)
+    localStorage.setItem('desktop', JSON.stringify(desktopIcons.value))
+    console.log('本地存储保存成功')
   } catch (err) {
-    console.log('API保存失败，使用本地存储保存状态:', err)
-    try {
-      localStorage.setItem(`desktop_${props.user.username}`, JSON.stringify(desktopIcons.value))
-      console.log('本地存储保存成功')
-    } catch (localErr) {
-      console.error('本地存储保存失败:', localErr)
-    }
+    console.error('本地存储保存失败:', err)
   }
 }
 
-const loadUserState = async () => {
-  if (!props.user) {
-    desktopIcons.value = [...defaultIcons]
-    return
-  }
-  
+const loadUserState = () => {
   try {
-    const response = await api.getDesktopState(props.user.username)
-    if (response && response.icons && response.icons.length > 0) {
-      desktopIcons.value = response.icons
-      console.log('从API加载桌面状态成功，图标数量:', response.icons.length)
-    } else {
-      console.log('API返回空图标列表，使用默认图标')
-      desktopIcons.value = [...defaultIcons]
-    }
-  } catch (err) {
-    console.log('API加载失败，尝试从本地存储加载:', err)
-    try {
-      const saved = localStorage.getItem(`desktop_${props.user.username}`)
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          desktopIcons.value = parsed
-          console.log('从本地存储加载成功，图标数量:', parsed.length)
-        } else {
-          desktopIcons.value = [...defaultIcons]
-        }
-      } else {
-        console.log('本地存储中没有保存的状态，使用默认图标')
-        desktopIcons.value = [...defaultIcons]
+    const saved = localStorage.getItem('desktop')
+    if (saved) {
+      const parsed = JSON.parse(saved)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        desktopIcons.value = parsed
+        console.log('从本地存储加载成功，图标数量:', parsed.length)
+        return
       }
-    } catch (localErr) {
-      console.error('本地存储加载失败:', localErr)
-      desktopIcons.value = [...defaultIcons]
     }
+    console.log('本地存储中没有保存的状态，使用默认图标')
+    desktopIcons.value = [...defaultIcons]
+  } catch (err) {
+    console.error('加载状态失败，使用默认图标:', err)
+    desktopIcons.value = [...defaultIcons]
   }
 }
-
-watch(() => props.user, (newUser) => {
-  if (newUser) {
-    loadUserState()
-  }
-}, { immediate: true })
 
 onMounted(() => {
   updateTime()
   timeInterval = setInterval(updateTime, 1000)
   document.addEventListener('keydown', handleKeyDown)
+  loadUserState()
+  loadWallpaper()
 })
 
 onUnmounted(() => {
@@ -447,11 +593,175 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleKeyDown)
 })
 
-const handleKeyDown = (e) => {
-  if (e.key === 'Escape') {
-    showStartMenu.value = false
-    closeContextMenu()
+const getFileType = (fileName) => {
+  const ext = fileName.split('.').pop().toLowerCase()
+  const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg']
+  const videoExts = ['mp4', 'avi', 'mov', 'wmv', 'mkv', 'webm', 'flv']
+  
+  if (imageExts.includes(ext)) return 'image'
+  if (videoExts.includes(ext)) return 'video'
+  if (ext === 'txt') return 'txt'
+  return 'file'
+}
+
+const getFileIcon = (type) => {
+  const iconMap = {
+    image: 'image',
+    video: 'video',
+    txt: 'txt',
+    file: 'file'
   }
+  return iconMap[type] || 'file'
+}
+
+const handleDragEnter = (e) => {
+  isDragOver.value = true
+}
+
+const handleDragOver = (e) => {
+  isDragOver.value = true
+}
+
+const handleDragLeave = (e) => {
+  if (!e.relatedTarget || !e.relatedTarget.closest('.windows-desktop')) {
+    isDragOver.value = false
+  }
+}
+
+const handleDrop = async (e) => {
+  isDragOver.value = false
+  
+  const files = e.dataTransfer.files
+  if (!files || files.length === 0) return
+  
+  for (const file of files) {
+    await handleFileUpload(file, e.clientX, e.clientY)
+  }
+}
+
+const handleFileUpload = async (file, x, y) => {
+  const fallbackUpload = () => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const fileType = getFileType(file.name)
+      const newFileIcon = {
+        id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        name: file.name,
+        type: fileType,
+        icon: getFileIcon(fileType),
+        x: x,
+        y: y,
+        fileUrl: e.target.result,
+        size: file.size,
+        createdAt: new Date().toISOString()
+      }
+      desktopIcons.value.push(newFileIcon)
+      saveUserState()
+    }
+    
+    if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
+      reader.readAsDataURL(file)
+    } else {
+      reader.readAsText(file)
+    }
+  }
+  
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    
+    const response = await api.uploadFile(formData)
+    
+    if (response.success) {
+      const fileType = getFileType(file.name)
+      const newFileIcon = {
+        id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        name: file.name,
+        type: fileType,
+        icon: getFileIcon(fileType),
+        x: x,
+        y: y,
+        fileUrl: response.fileUrl,
+        size: file.size,
+        createdAt: new Date().toISOString()
+      }
+      desktopIcons.value.push(newFileIcon)
+      saveUserState()
+    } else {
+      console.log('后端上传失败，使用本地回退方案:', response.message)
+      fallbackUpload()
+    }
+  } catch (err) {
+    console.error('文件上传失败:', err)
+    fallbackUpload()
+  }
+}
+
+const createNewFolder = () => {
+  const name = `新建文件夹 (${fileIdCounter++})`
+  const newFolder = {
+    id: `folder-${Date.now()}`,
+    name: name,
+    type: 'folder',
+    icon: 'folder',
+    x: contextMenu.position.x,
+    y: contextMenu.position.y - 40,
+    path: `C:\\Users\\${props.user?.username || 'User'}\\Desktop\\${name}`,
+    createdAt: new Date().toISOString()
+  }
+  desktopIcons.value.push(newFolder)
+  saveUserState()
+}
+
+const openImageViewer = (file) => {
+  viewingImage.value = { ...file }
+  imageViewerVisible.value = true
+}
+
+const handleImageViewerClose = () => {
+  imageViewerVisible.value = false
+  viewingImage.value = null
+}
+
+const openVideoPlayer = (file) => {
+  viewingVideo.value = { ...file }
+  videoPlayerVisible.value = true
+}
+
+const handleVideoPlayerClose = () => {
+  videoPlayerVisible.value = false
+  viewingVideo.value = null
+}
+
+const openSettingsPanel = () => {
+  settingsVisible.value = true
+}
+
+const handleSettingsClose = () => {
+  settingsVisible.value = false
+}
+
+const handleApplyWallpaper = (wallpaperUrl) => {
+  wallpaper.value = wallpaperUrl
+  try {
+    localStorage.setItem('wallpaper', wallpaperUrl)
+  } catch (err) {
+    console.error('保存壁纸失败:', err)
+  }
+}
+
+const openFileExplorer = (path) => {
+  explorerPath.value = path
+  fileExplorerVisible.value = true
+}
+
+const handleFileExplorerClose = () => {
+  fileExplorerVisible.value = false
+}
+
+const handleExplorerOpenFile = (file) => {
+  handleFileExplorerClose()
+  handleIconOpen(file)
 }
 </script>
 
@@ -759,5 +1069,70 @@ const handleKeyDown = (e) => {
 
 .tile-blue {
   background: #0078d4;
+}
+
+.tile-yellow {
+  background: #ffc83d;
+}
+
+.tile-green {
+  background: #107c10;
+}
+
+.tile-pink {
+  background: #e3008c;
+}
+
+.windows-desktop.drag-over {
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.drag-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 48px;
+  background: rgba(96, 165, 250, 0.15);
+  border: 3px dashed #60a5fa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.drag-icon {
+  margin-bottom: 16px;
+  animation: bounce 0.6s ease-in-out infinite;
+}
+
+.drag-text {
+  font-size: 20px;
+  color: #60a5fa;
+  font-weight: 600;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.desktop-wallpaper {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 </style>

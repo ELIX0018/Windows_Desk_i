@@ -1,27 +1,40 @@
-from flask import Flask, request, jsonify, session
+from flask import Flask, request, jsonify, session, send_from_directory
 from flask_cors import CORS
 from flask_session import Session
 import os
 import json
+import uuid
 from datetime import datetime
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 app.secret_key = 'windows-desktop-secret-key-2024'
 app.config['SESSION_TYPE'] = 'filesystem'
 app.config['SESSION_FILE_DIR'] = os.path.join(os.path.dirname(__file__), 'sessions')
+app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024
 
 os.makedirs(app.config['SESSION_FILE_DIR'], exist_ok=True)
 os.makedirs(os.path.join(os.path.dirname(__file__), 'data'), exist_ok=True)
+os.makedirs(os.path.join(os.path.dirname(__file__), 'uploads'), exist_ok=True)
+os.makedirs(os.path.join(os.path.dirname(__file__), 'wallpapers'), exist_ok=True)
 
 Session(app)
 CORS(app, supports_credentials=True)
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), 'data')
+UPLOAD_DIR = os.path.join(os.path.dirname(__file__), 'uploads')
+WALLPAPER_DIR = os.path.join(os.path.dirname(__file__), 'wallpapers')
+
+ALLOWED_EXTENSIONS = {'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg',
+                       'mp4', 'avi', 'mov', 'wmv', 'mkv', 'webm', 'flv'}
 
 USERS = {
     'admin': {'password': '123456', 'role': 'admin'},
     'user': {'password': 'user123', 'role': 'user'}
 }
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 def get_user_data_path(username):
     return os.path.join(DATA_DIR, f'{username}.json')
@@ -87,6 +100,10 @@ def save_desktop():
 @app.route('/api/desktop/state/<username>', methods=['GET'])
 def get_desktop_state(username):
     if 'username' not in session:
+        use_local = request.args.get('use_local', 'false').lower() == 'true'
+        if use_local:
+            user_data = load_user_data(username)
+            return jsonify({'success': True, 'icons': user_data.get('icons', [])})
         return jsonify({'success': False, 'message': '未登录'}), 401
     
     if session['username'] != username:
@@ -143,6 +160,73 @@ def list_files():
     files = user_data.get('files', {})
     
     return jsonify({'success': True, 'files': list(files.values())})
+
+@app.route('/api/files/upload', methods=['POST'])
+def upload_file():
+    if 'username' not in session:
+        return jsonify({'success': False, 'message': '未登录'}), 401
+    
+    if 'file' not in request.files:
+        return jsonify({'success': False, 'message': '没有文件'}), 400
+    
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({'success': False, 'message': '没有选择文件'}), 400
+    
+    if not allowed_file(file.filename):
+        return jsonify({'success': False, 'message': '不支持的文件类型'}), 400
+    
+    username = session['username']
+    user_upload_dir = os.path.join(UPLOAD_DIR, username)
+    os.makedirs(user_upload_dir, exist_ok=True)
+    
+    original_filename = secure_filename(file.filename)
+    unique_filename = f"{uuid.uuid4()}_{original_filename}"
+    filepath = os.path.join(user_upload_dir, unique_filename)
+    
+    file.save(filepath)
+    
+    file_url = f'/api/uploads/{username}/{unique_filename}'
+    
+    return jsonify({
+        'success': True,
+        'fileUrl': file_url,
+        'filename': original_filename,
+        'size': os.path.getsize(filepath)
+    })
+
+@app.route('/api/uploads/<username>/<filename>', methods=['GET'])
+def serve_uploaded_file(username, filename):
+    user_upload_dir = os.path.join(UPLOAD_DIR, username)
+    return send_from_directory(user_upload_dir, filename)
+
+@app.route('/api/wallpaper/save', methods=['POST'])
+def save_wallpaper():
+    if 'username' not in session:
+        return jsonify({'success': False, 'message': '未登录'}), 401
+    
+    data = request.get_json()
+    username = session['username']
+    wallpaper = data.get('wallpaper', '')
+    
+    user_data = load_user_data(username)
+    user_data['wallpaper'] = wallpaper
+    save_user_data(username, user_data)
+    
+    return jsonify({'success': True})
+
+@app.route('/api/wallpaper/<username>', methods=['GET'])
+def get_wallpaper(username):
+    if 'username' not in session:
+        return jsonify({'success': False, 'message': '未登录'}), 401
+    
+    if session['username'] != username:
+        return jsonify({'success': False, 'message': '无权访问'}), 403
+    
+    user_data = load_user_data(username)
+    wallpaper = user_data.get('wallpaper', None)
+    
+    return jsonify({'success': True, 'wallpaper': wallpaper})
 
 @app.route('/api/health', methods=['GET'])
 def health():
