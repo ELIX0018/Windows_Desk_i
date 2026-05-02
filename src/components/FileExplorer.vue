@@ -67,6 +67,12 @@
         </svg>
         <input type="text" class="search-input" placeholder="搜索" v-model="searchQuery" />
       </div>
+      
+      <button class="terminal-btn" @click="openTerminalHere" title="在此处打开命令行">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-8-2h6v-2h-6v2zm-4-4l4 3-4 3v-6z"/>
+        </svg>
+      </button>
     </div>
     
     <div class="explorer-content">
@@ -183,7 +189,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['close', 'openFile'])
+const emit = defineEmits(['close', 'openFile', 'openTerminal'])
 
 const explorerRef = ref(null)
 const isMaximized = ref(false)
@@ -451,6 +457,10 @@ const toggleMaximize = (e) => {
 
 const handleClose = () => {
   emit('close')
+}
+
+const openTerminalHere = () => {
+  emit('openTerminal', currentPath.value)
 }
 
 const goBack = () => {
@@ -749,6 +759,26 @@ onUnmounted(() => {
 
 .search-input::placeholder {
   color: #999;
+}
+
+.terminal-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #ccc;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  transition: all 0.1s;
+}
+
+.terminal-btn:hover {
+  background: #f3f3f3;
+  border-color: #999;
+  color: #333;
 }
 
 .explorer-content {
