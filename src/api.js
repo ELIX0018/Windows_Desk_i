@@ -2,9 +2,17 @@ import axios from 'axios'
 
 const api = axios.create({
   baseURL: '/api',
-  timeout: 5000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json'
+  }
+})
+
+const uploadApi = axios.create({
+  baseURL: '/api',
+  timeout: 60000,
+  headers: {
+    'Content-Type': 'multipart/form-data'
   }
 })
 
@@ -117,10 +125,47 @@ export const getFile = async (fileId) => {
   }
 }
 
+export const uploadFile = async (formData) => {
+  try {
+    const response = await uploadApi.post('/files/upload', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+    return response.data
+  } catch (error) {
+    console.log('后端文件上传失败:', error)
+    return { success: false, message: '上传失败' }
+  }
+}
+
+export const saveWallpaper = async (data) => {
+  try {
+    const response = await api.post('/wallpaper/save', data)
+    return response.data
+  } catch (error) {
+    console.log('保存壁纸到后端失败:', error)
+    return { success: false, message: '保存失败' }
+  }
+}
+
+export const getWallpaper = async (username) => {
+  try {
+    const response = await api.get(`/wallpaper/${username}`)
+    return response.data
+  } catch (error) {
+    console.log('从后端加载壁纸失败:', error)
+    return { success: false }
+  }
+}
+
 export default {
   login,
   saveDesktopState,
   getDesktopState,
   saveFile,
-  getFile
+  getFile,
+  uploadFile,
+  saveWallpaper,
+  getWallpaper
 }

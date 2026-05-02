@@ -1,6 +1,17 @@
 <template>
-  <div class="windows-desktop" @contextmenu.prevent="handleDesktopRightClick" @click="handleDesktopClick">
-    <div class="desktop-wallpaper"></div>
+  <div class="windows-desktop" @contextmenu.prevent="handleDesktopRightClick" @click="handleDesktopClick"
+    @dragenter.prevent="handleDragEnter" @dragover.prevent="handleDragOver" 
+    @dragleave.prevent="handleDragLeave" @drop.prevent="handleDrop"
+    :class="{ 'drag-over': isDragOver }">
+    <div class="desktop-wallpaper" :style="{ backgroundImage: wallpaper ? `url(${wallpaper})` : undefined }"></div>
+    <div v-if="isDragOver" class="drag-overlay">
+      <div class="drag-icon">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="#60a5fa">
+          <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
+        </svg>
+      </div>
+      <div class="drag-text">释放文件以上传</div>
+    </div>
     
     <div class="desktop-icons" ref="desktopIconsRef">
       <DesktopIcon 
@@ -27,6 +38,32 @@
       :file-data="editingFile"
       @close="handleNotepadClose"
       @save="handleNotepadSave"
+    />
+    
+    <ImageViewer 
+      v-if="imageViewerVisible"
+      :file-data="viewingImage"
+      @close="handleImageViewerClose"
+    />
+    
+    <VideoPlayer 
+      v-if="videoPlayerVisible"
+      :file-data="viewingVideo"
+      @close="handleVideoPlayerClose"
+    />
+    
+    <SettingsPanel 
+      v-if="settingsVisible"
+      :current-wallpaper="wallpaper"
+      @close="handleSettingsClose"
+      @apply-wallpaper="handleApplyWallpaper"
+    />
+    
+    <FileExplorer 
+      v-if="fileExplorerVisible"
+      :initial-path="explorerPath"
+      @close="handleFileExplorerClose"
+      @open-file="handleExplorerOpenFile"
     />
     
     <div class="taskbar">
@@ -139,6 +176,10 @@ import { ref, reactive, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import DesktopIcon from './DesktopIcon.vue'
 import ContextMenu from './ContextMenu.vue'
 import Notepad from './Notepad.vue'
+import ImageViewer from './ImageViewer.vue'
+import VideoPlayer from './VideoPlayer.vue'
+import SettingsPanel from './SettingsPanel.vue'
+import FileExplorer from './FileExplorer.vue'
 import api from '../api'
 
 const props = defineProps({
@@ -167,6 +208,16 @@ const activeWindow = ref(null)
 const notepadVisible = ref(false)
 const editingFile = ref(null)
 const selectedIconId = ref(null)
+
+const isDragOver = ref(false)
+const imageViewerVisible = ref(false)
+const viewingImage = ref(null)
+const videoPlayerVisible = ref(false)
+const viewingVideo = ref(null)
+const settingsVisible = ref(false)
+const wallpaper = ref(null)
+const fileExplorerVisible = ref(false)
+const explorerPath = ref('C:\\')
 
 let timeInterval = null
 let iconIdCounter = 1
@@ -241,8 +292,16 @@ const handleIconSelect = (icon) => {
 const handleIconOpen = (icon) => {
   if (icon.type === 'txt' || icon.type === 'file') {
     openNotepadWithFile(icon)
+  } else if (icon.type === 'image') {
+    openImageViewer(icon)
+  } else if (icon.type === 'video') {
+    openVideoPlayer(icon)
   } else if (icon.type === 'system' && icon.id === 'recycle') {
     console.log('打开回收站')
+  } else if (icon.type === 'system' && icon.id === 'this-pc') {
+    openFileExplorer('C:\\')
+  } else if (icon.type === 'folder') {
+    openFileExplorer(icon.path || 'C:\\')
   }
 }
 
@@ -276,6 +335,9 @@ const handleContextMenuAction = (action) => {
     case 'new-txt':
       createNewTxtFile()
       break
+    case 'new-folder':
+      createNewFolder()
+      break
     case 'open':
       if (contextMenu.target) {
         handleIconOpen(contextMenu.target)
@@ -288,6 +350,10 @@ const handleContextMenuAction = (action) => {
       break
     case 'refresh':
       loadUserState()
+      break
+    case 'personalize':
+    case 'display':
+      openSettingsPanel()
       break
   }
 }
@@ -431,6 +497,7 @@ const loadUserState = async () => {
 watch(() => props.user, (newUser) => {
   if (newUser) {
     loadUserState()
+    loadWallpaper()
   }
 }, { immediate: true })
 
@@ -438,6 +505,7 @@ onMounted(() => {
   updateTime()
   timeInterval = setInterval(updateTime, 1000)
   document.addEventListener('keydown', handleKeyDown)
+  loadWallpaper()
 })
 
 onUnmounted(() => {
@@ -446,6 +514,189 @@ onUnmounted(() => {
   }
   document.removeEventListener('keydown', handleKeyDown)
 })
+
+const getFileType = (fileName) => {
+  const ext = fileName.split('.').pop().toLowerCase()
+  const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg']
+  const videoExts = ['mp4', 'avi', 'mov', 'wmv', 'mkv', 'webm', 'flv']
+  
+  if (imageExts.includes(ext)) return 'image'
+  if (videoExts.includes(ext)) return 'video'
+  if (ext === 'txt') return 'txt'
+  return 'file'
+}
+
+const getFileIcon = (type) => {
+  const iconMap = {
+    image: 'image',
+    video: 'video',
+    txt: 'txt',
+    file: 'file'
+  }
+  return iconMap[type] || 'file'
+}
+
+const handleDragEnter = (e) => {
+  isDragOver.value = true
+}
+
+const handleDragOver = (e) => {
+  isDragOver.value = true
+}
+
+const handleDragLeave = (e) => {
+  if (!e.relatedTarget || !e.relatedTarget.closest('.windows-desktop')) {
+    isDragOver.value = false
+  }
+}
+
+const handleDrop = async (e) => {
+  isDragOver.value = false
+  
+  const files = e.dataTransfer.files
+  if (!files || files.length === 0) return
+  
+  for (const file of files) {
+    await handleFileUpload(file, e.clientX, e.clientY)
+  }
+}
+
+const handleFileUpload = async (file, x, y) => {
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    
+    const response = await api.uploadFile(formData)
+    
+    if (response.success) {
+      const fileType = getFileType(file.name)
+      const newFileIcon = {
+        id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        name: file.name,
+        type: fileType,
+        icon: getFileIcon(fileType),
+        x: x,
+        y: y,
+        fileUrl: response.fileUrl,
+        size: file.size,
+        createdAt: new Date().toISOString()
+      }
+      desktopIcons.value.push(newFileIcon)
+      saveUserState()
+    }
+  } catch (err) {
+    console.error('文件上传失败:', err)
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const fileType = getFileType(file.name)
+      const newFileIcon = {
+        id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        name: file.name,
+        type: fileType,
+        icon: getFileIcon(fileType),
+        x: x,
+        y: y,
+        fileUrl: e.target.result,
+        size: file.size,
+        createdAt: new Date().toISOString()
+      }
+      desktopIcons.value.push(newFileIcon)
+      saveUserState()
+    }
+    
+    if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
+      reader.readAsDataURL(file)
+    } else {
+      reader.readAsText(file)
+    }
+  }
+}
+
+const createNewFolder = () => {
+  const name = `新建文件夹 (${fileIdCounter++})`
+  const newFolder = {
+    id: `folder-${Date.now()}`,
+    name: name,
+    type: 'folder',
+    icon: 'folder',
+    x: contextMenu.position.x,
+    y: contextMenu.position.y - 40,
+    path: `C:\\Users\\${props.user?.username || 'User'}\\Desktop\\${name}`,
+    createdAt: new Date().toISOString()
+  }
+  desktopIcons.value.push(newFolder)
+  saveUserState()
+}
+
+const openImageViewer = (file) => {
+  viewingImage.value = { ...file }
+  imageViewerVisible.value = true
+}
+
+const handleImageViewerClose = () => {
+  imageViewerVisible.value = false
+  viewingImage.value = null
+}
+
+const openVideoPlayer = (file) => {
+  viewingVideo.value = { ...file }
+  videoPlayerVisible.value = true
+}
+
+const handleVideoPlayerClose = () => {
+  videoPlayerVisible.value = false
+  viewingVideo.value = null
+}
+
+const openSettingsPanel = () => {
+  settingsVisible.value = true
+}
+
+const handleSettingsClose = () => {
+  settingsVisible.value = false
+}
+
+const handleApplyWallpaper = async (wallpaperUrl) => {
+  wallpaper.value = wallpaperUrl
+  if (props.user) {
+    try {
+      await api.saveWallpaper({
+        username: props.user.username,
+        wallpaper: wallpaperUrl
+      })
+    } catch (err) {
+      console.log('保存壁纸到后端失败，使用本地存储')
+      localStorage.setItem(`wallpaper_${props.user.username}`, wallpaperUrl)
+    }
+  }
+}
+
+const loadWallpaper = () => {
+  if (!props.user) return
+  
+  try {
+    const savedWallpaper = localStorage.getItem(`wallpaper_${props.user.username}`)
+    if (savedWallpaper) {
+      wallpaper.value = savedWallpaper
+    }
+  } catch (err) {
+    console.error('加载壁纸失败:', err)
+  }
+}
+
+const openFileExplorer = (path) => {
+  explorerPath.value = path
+  fileExplorerVisible.value = true
+}
+
+const handleFileExplorerClose = () => {
+  fileExplorerVisible.value = false
+}
+
+const handleExplorerOpenFile = (file) => {
+  handleFileExplorerClose()
+  handleIconOpen(file)
+}
 
 const handleKeyDown = (e) => {
   if (e.key === 'Escape') {
@@ -759,5 +1010,58 @@ const handleKeyDown = (e) => {
 
 .tile-blue {
   background: #0078d4;
+}
+
+.windows-desktop.drag-over {
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.drag-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 48px;
+  background: rgba(96, 165, 250, 0.15);
+  border: 3px dashed #60a5fa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.drag-icon {
+  margin-bottom: 16px;
+  animation: bounce 0.6s ease-in-out infinite;
+}
+
+.drag-text {
+  font-size: 20px;
+  color: #60a5fa;
+  font-weight: 600;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.desktop-wallpaper {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 </style>
