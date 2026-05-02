@@ -783,8 +783,9 @@ onUnmounted(() => {
 
 .output-line {
   min-height: 20px;
-  white-space: pre-wrap;
-  word-break: break-all;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .welcome-line {
@@ -794,15 +795,20 @@ onUnmounted(() => {
 .input-line {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .prompt-prefix {
   color: #60a5fa;
   margin-right: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .prompt-command {
   color: #fff;
+  white-space: pre;
 }
 
 .terminal-input {
@@ -814,7 +820,8 @@ onUnmounted(() => {
   font-size: 14px;
   padding: 0;
   margin: 0;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   caret-color: #fff;
 }
 
